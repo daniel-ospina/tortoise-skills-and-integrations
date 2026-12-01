@@ -1,13 +1,13 @@
 ---
 name: how-to-use-tortoise
-description: Create points, operators, mitigations, NANDs, supersede, delete, and annotate on the Tortoise graph. Use when asked to write to the Tortoise graph — creating points, operators, mitigations, NAND edges, superseding points, deleting, or annotating.
+description: Create points, operators, mitigations, NANDs, supersede, delete, and annotate on the Tortoise graph. Use when asked to write to the Tortoise graph — creating points, operators, mitigations, NAND edges, superseding points, deleting, or annotating. Also use when asked whether something should be saved, or to turn session recording on or off.
 domain: capability
 type: Workflow
 status: live
 tags: [tortoise, graph, epistemology, knowledge-graph, operations, search, entity-type, pack, decision-comparison, discovery]
 summary: "Safe Tortoise graph write operations — teaches edge semantics (IMPL vs NAND), mitigation ranges, supersession cleanup, sourceKind taxonomy, annotation rules, decision comparison workflow, structural discovery, and ID fragmentation. Routed for hosted (MCP tools) and self-hosted (SDK) invocation."
 created: 2026-07-14
-updated: 2026-08-23
+updated: 2026-11-30
 allowed-tools: read write edit bash grep find
 ---
 
@@ -50,6 +50,26 @@ The write operations appear once in this skill (by operation name). Invoke them 
 
 Some clients refuse a write before it reaches Tortoise. ChatGPT currently blocks deletions: the user allows the call in its consent dialog and the client's own safety check still refuses it. Do not retry it and do not look for a way around it — name the point you could not delete and hand that step back to the user, who can run it from a harness with Tortoise credentials (Claude Code, Cursor, Pi, or Codex) or, for a whole graph, from the dashboard at `app.premiselabs.co`. No other operation in the map above is known to be blocked.
 
+## Turning Recording Off
+
+"Stop recording" can mean two different things. Only one of them has a command today.
+
+### Stop for the whole Organization
+
+`tortoise_manage_sources(action="disable", source="agent_sessions")`
+
+Disabling the `agent_sessions` source stops capture at the server: a session POST is refused, so no machine can file one. Nothing is removed locally — the recorder stays installed on every machine that has it.
+
+A session that cannot be filed is kept in that machine's spool. Reverse with `tortoise_manage_sources(action="enable", source="agent_sessions")` — and note that re-enabling **files that backlog**, so delete the spool first if the off-window must stay unfiled.
+
+Two things this switch does not reach. A graph can carry its own `recording` override (`tortoise_graph_set_recording`), which keeps capture refused while the Organization switch is on. And a credential without `graphs:write` is refused rather than granted — never retry as though the switch were off.
+
+The off-switch, its effect and the human home for it are declared once in `tortoise/config/capture_disclosure.json`. Print them live with `tortoise session disclosure --harness <harness>` rather than restating them from here.
+
+### Stop on this machine
+
+No `tortoise` command removes the recorder. **`tortoise install <harness> --uninstall` removes only the per-turn read hook and leaves capture installed** — it exits 0 and prints success, so do not run it for this and never report recording as off afterwards. Removing the recorder is a manual step the user performs on that machine.
+
 ## Hard Gate
 
 **Any graph write** (create_point, create_operator, mitigate_operator, supersede_point, delete_point, annotate_point, invalidate_point) **MUST** go through this skill. Bypassing it risks:
@@ -59,6 +79,31 @@ Some clients refuse a write before it reaches Tortoise. ChatGPT currently blocks
 - Superseded operators with active edges still propagating
 - Label-based content instead of structural claims
 - Criteria with no provenance — untethered from the customer needs they serve
+
+## When to Save
+
+Claude Desktop, Claude Web, and ChatGPT expose no lifecycle hook. Nothing runs when a session ends there, so nothing is saved unless you save it.
+
+In a harness with the recorder installed the session is already captured, and its turns are extracted when the team's `capture_extract` setting is on. Do not re-file the raw turns there. The decisions you are asked to save are still one point each.
+
+**Save:**
+
+- A decision that is settled — as a point. When the user wants it ranked, it needs its options and criteria, which is [tortoise-decide](../tortoise-decide/SKILL.md), not a single point.
+- A correction from the user.
+- Something about the project that will still be true next week.
+
+**Do not save:**
+
+- Anything you can re-derive from the code.
+- Anything the user is thinking aloud about.
+- Secrets.
+- A summary of the conversation.
+
+One point per claim, one sentence each. Search before you write, then extend the existing point instead of creating a near-duplicate. Link related points instead of restating them.
+
+When the user asks you to save the session, use `tortoise_session_capture` — it files the whole session and its turns become memory. It is hosted-only, it is refused while the Organization switch is off, and it records the conversation, so tell the user before you call it. Save the decisions and corrections from that session as separate points, then say what you saved. Never claim a save you did not make. If a write fails, say so.
+
+This section decides when and what. The mechanics live elsewhere: [Link-Before-Create Rule](#link-before-create-rule) for search-first, [Edge Types](#edge-types) for linking, [Annotation Rules](#annotation-rules) for rationale, [Supersession](#supersession) for replacing a claim.
 
 ## Edge Types
 
