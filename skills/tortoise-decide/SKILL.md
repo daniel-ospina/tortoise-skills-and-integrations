@@ -93,26 +93,38 @@ confidence** — plus the *why*: the top reasons (edges) that moved each option.
 
 Use the Tortoise MCP tools (no local FalkorDB needed for hosted tenants; self-hosted users with a local MCP server use the same names — otherwise use the script variant below):
 
-1. **Create the decision event** — `tortoise_create_event` with
-   `eventKind: decision` and the decision's name (and `startedAt` if the
-   deliberation began earlier than now). One event per decision: if you call it
-   again for the same decision you are filing a **second** record, so reuse the
-   existing one.
-2. **Create the options as ENTITIES** — `tortoise_create_entity` (object) per
-   option. A candidate that does not exist yet is created `draft`; anything that
-   already exists is referenced by its id and left alone. Nothing here takes an
-   "option" kind. Decision parts are born LIVE with an explicit starting belief
-   (#2199) where they are claims: omit `credibility` for the system starting
-   belief (medium = Beta(3,1), provenance `system-default`, visible in
+**One create door, three layers** — `tortoise_create_entity(type=..., ...)`
+creates the `:Event`, the `:Object` and the `:Point` alike. Use it rather than a
+per-layer verb: the layer is the thing you decide, and the door is the same.
+
+1. **Create the decision event** — `tortoise_create_entity(type="event", ...)`
+   with `props={"eventKind": "decision"}` and the decision's name (`startedAt`
+   too if the deliberation began earlier than now). One event per decision: a
+   second call for the same decision files a **second** record, so reuse the one
+   you have.
+2. **Create the options as ENTITIES** — `tortoise_create_entity(type="object",
+   ...)` per option with `props={"objectKind": ..., "status": "draft"}`. A
+   candidate that does not exist yet is created `draft`; anything that already
+   exists is referenced by its id and left alone. Nothing here takes an "option"
+   kind.
+3. **Create the criteria and findings as `statement` Points** —
+   `tortoise_create_entity(type="point", ...)` with
+   `props={"pointKind": "statement", "credibility": ...}`, dedup by content so a
+   re-run converges. Decision parts are born LIVE with an explicit starting
+   belief (#2199): omit `credibility` for the system starting belief (medium =
+   Beta(3,1), provenance `system-default`, visible in
    `tortoise_calibrate_summary`), or pass `credibility="high|medium|low"`
    (ladder gold/high/medium/low/unverified) when you have a real belief —
    recorded `set-by-author`. There is NO promote/calibrate step in this
-   workflow: the documented flow ranks on the first try.
-3. **Create the criteria and findings as `statement` Points** — one per claim
-   (`tortoise_create_point`), dedup by content so a re-run converges. ⚠️ Give
-   them a `credibility`: a `statement` is an evidence kind, and EP refuses to run
-   over an uncalibrated evidence claim.
-4. **Wire the edges** — an operator per criterion→option / finding→option edge,
+   workflow: the documented flow ranks on the first try. ⚠️ A `statement` is an
+   evidence kind, and EP refuses to run over an uncalibrated evidence claim — so
+   an omitted `credibility` that leaves no baseline is a refusal, not a default.
+4. **Record the menu** — link the decision event to each option it weighed with
+   `tortoise_link_entities(relation="aboutObject", ...)`, one call per option.
+   ⚠️ Wire them one at a time: the event door's `aboutObject` takes the single
+   string form and silently writes nothing for a LIST (a known defect), so a
+   list would leave the menu empty while looking successful.
+5. **Wire the edges** — an operator per criterion→option / finding→option edge,
    and for a mitigation use strength in `[0.10, 0.50]` (0.50 = strongest
    dampening — single source: `tortoise/weights.py` module docstring, #2315).
    `strength` is the graded DAMPENER of the operator's effective EP weight:
@@ -121,11 +133,11 @@ Use the Tortoise MCP tools (no local FalkorDB needed for hosted tenants; self-ho
    and is NOT fused into any prior (the mitigation POINT's own belief is
    calibrated like any decision part). EP reads `mitigation_strength` via
    `compute_operator_weight`.
-5. **Compute** — `tortoise_compute_confidence` (EP belief propagation on the
+6. **Compute** — `tortoise_compute_confidence` (EP belief propagation on the
    decision subgraph) → the per-option confidence.
-6. **Sanity** — `tortoise_check_structure` before presenting (the graph must
+7. **Sanity** — `tortoise_check_structure` before presenting (the graph must
    be structurally sound: no orphan operators, edges well-formed).
-7. **Close it** — record the outcome and `endedAt` on the decision event (step 8
+8. **Close it** — record the outcome and `endedAt` on the decision event (step 8
    above). A run that ranks and never closes leaves the decision open, and an
    open decision reads identically to a concluded one by its lifecycle word
    alone — only the outcome slot tells them apart.
