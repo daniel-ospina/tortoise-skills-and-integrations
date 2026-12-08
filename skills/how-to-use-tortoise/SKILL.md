@@ -345,8 +345,9 @@ Tortoise supports two search modes for different use cases.
 | `entry_points` | entity resolution: a natural-language `query` → matching entities | needs `query=` |
 | `issue_insight` | "there is more in the graph" for a would-be issue | takes `title`/`body`/`repo`; call it BEFORE filing |
 
-**Key rule:** an enumeration (`hybrid` with `kind=` and no `query`) **never filters by confidence** — low-confidence
-points are exactly what reviewers need to see. A ranked read annotates confidence but defaults to no filter.
+**Key rule:** no mode filters by confidence **by default** — `min_confidence` is `0.0`, so an enumeration
+(`hybrid` with `kind=` and no `query`) returns the low-confidence points too, and that is what a reviewer needs to
+see. Narrowing is always YOUR call: `min_confidence=0.5`, or `order_by="confidence"`, on the `hybrid` read.
 
 ⛔ **An argument the selected arm cannot apply is REFUSED, never dropped** (#15429). The error tells you which
 mode applies it, so read the error instead of retrying the same call: `query=` and the ranking/filter knobs belong
