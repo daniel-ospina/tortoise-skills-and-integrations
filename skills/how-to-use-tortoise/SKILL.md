@@ -37,6 +37,8 @@ The write operations appear once in this skill (by operation name). Invoke them 
 |---|---|---|
 | Create point | `tortoise_create_point` | `sdk.create_point(kind, content)` |
 | Create operator (IMPL/NAND edge) | `tortoise_create_operator` | `sdk.create_operator(op_type, src, [targets])` |
+| Record a choice set (alternatives / collaborators / arena) | `tortoise_choices(operation=…, source=…, word=…, members=[…])` | `sdk._choice_set_write(…)` (private — use the MCP tool) |
+| Read choice sets | `tortoise_graph_overview(section="choices", read=…)` | `sdk._choice_set_read(…)` (private — use the MCP tool) |
 | Mitigate operator | `tortoise_mitigate_operator` | `sdk.mitigate_operator(id, reason, strength)` |
 | Annotate operator | `tortoise_annotate_operator` | `sdk.annotate_operator(id, bias, precision, …)` |
 | Supersede point | `tortoise_supersede` | `sdk.supersede_point(old, new)` |
@@ -468,7 +470,7 @@ self-hosted: `sdk.create_operator`.)
 |---|---|---|
 | competitors | `NAND` | These are alternatives for the same choice. Record the set, not a pair. |
 | collaborators | `none` | These are used together. A partner set carries no charge — collaboration is not evidence, and a charged partner set would collide with a competitor set over the same pair. |
-| `mutuallyExclusive` between two entities | `none` | A pair is a claim, not a market fact. To say two companies compete, put them in a set. |
+| `mutuallyExclusive` between two entities | — not a set | A pair is a claim, not a market fact, and takes no charge. To say two companies compete, put them in a set — that set IS charged `NAND`. |
 | `mutuallyExclusive` — claims only | `NAND` | "A and B can't both hold": "Issue blocks Issue" and "finding opposes option" stay CLAIM pairs and keep the pair form. Never two entities. The retired spelling `opposes` resolves here and warns. |
 
 **Three words, one per belief:** `mutuallyExclusive` (`NAND`) · `hasPart` (`IMPL`) · `hasMember` (`none`).
