@@ -52,7 +52,7 @@ Some clients refuse a write before it reaches Tortoise. ChatGPT currently blocks
 
 ## Hard Gate
 
-**Any graph write** (create_point, create_operator, mitigate_operator, supersede_point, delete_point, annotate_point, invalidate_point) **MUST** go through this skill. Bypassing it risks:
+**Any graph write** (create_point, create_operator, mitigate_operator, supersede_point, delete_point, annotate_point, invalidate_point, **and every choice-set membership via `tortoise_choices`**) **MUST** go through this skill. Bypassing it risks:
 
 - EP weights nuked by batch-connected mitigations
 - Orphaned NAND edges with no cleanup
