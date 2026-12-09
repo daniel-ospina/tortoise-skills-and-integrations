@@ -1,0 +1,105 @@
+name: skills
+
+# This repo AUTHORS the three Tortoise skill documents that customers and agents read
+# first, and until now it had no verification at all: a retired predicate, a broken
+# table or a missing fence could reach a customer unnoticed. That absence is also why
+# an empty check surface made the merge rail unanswerable here — a repo with no
+# workflows cannot produce the head-bound evidence a merge gate wants.
+#
+# ⛔ Scope is deliberately narrow and every check here is GREEN on main today. A gate
+# that starts red teaches people to ignore gates. The three steps below catch the two
+# failure classes that actually reached this file (a two-entity NAND pair taught as a
+# market fact, and a skill document that stops being a skill document), and nothing
+# else — frontmatter CONVENTIONS (subjects.team and the mandatory blocks) are an
+# agent-infra fleet standard with pre-existing debt in two of these files, so they are
+# not gated here yet. Burning that debt down and then adding
+# `check-skill-lint.mjs` is the follow-up, not a day-one red.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  skill-documents:
+    name: skill documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Every skill directory carries a SKILL.md with frontmatter
+        run: |
+          set -euo pipefail
+          fail=0
+          shopt -s nullglob
+          dirs=(skills/*/)
+          if [ ${#dirs[@]} -eq 0 ]; then
+            echo "::error::no skill directories found — this check would pass vacuously"
+            exit 1
+          fi
+          for dir in "${dirs[@]}"; do
+            f="$dir/SKILL.md"
+            if [ ! -f "$f" ]; then
+              echo "::error::$dir has no SKILL.md"
+              fail=1
+              continue
+            fi
+            if [ "$(head -1 "$f")" != "---" ]; then
+              echo "::error::$f does not open with a frontmatter delimiter"
+              fail=1
+            fi
+          done
+          echo "checked ${#dirs[@]} skill directories"
+          exit "$fail"
+
+      - name: No skill presents two ENTITIES as a mutuallyExclusive market pair
+        run: |
+          set -euo pipefail
+          # A market fact is a SET — one source entity plus its members — and the word
+          # carries the charge. A bare pair is a CLAIM, so `finding opposes option` and
+          # `issue blocks issue` stay legal; what must not come back is the retired
+          # spelling binding two COMPANIES to a NAND pair.
+          hits=$(grep -rnE 'mutuallyExclusive.*NAND.*[Cc]ompetesWith' skills/ \
+                 | grep -v 'Older spellings are synonyms' || true)
+          if [ -n "$hits" ]; then
+            echo "::error::two entities presented as a mutuallyExclusive market pair — record a choice set instead"
+            echo "$hits"
+            exit 1
+          fi
+          echo "no two-entity NAND pair found"
+
+      - name: Markdown tables have a consistent column count
+        run: |
+          set -euo pipefail
+          # A rolled table silently drops columns on the rendered page; skills are read
+          # as rendered markdown, so a mis-shaped table is a content defect.
+          python3 - <<'PY'
+          import glob, sys, re
+          bad = 0
+          for path in glob.glob("skills/*/SKILL.md"):
+              lines = open(path, encoding="utf-8").read().splitlines()
+              block = []
+              for i, line in enumerate(lines + [""], start=1):
+                  if line.lstrip().startswith("|"):
+                      block.append((i, line))
+                      continue
+                  if len(block) >= 2:
+                      def cols(t):
+                          return len(re.split(r'(?<!\\)\|', t.strip())) - 2
+                      head = cols(block[0][1])
+                      if head < 1:
+                          print(f"::error::{path}:{block[0][0]}: table header has no columns")
+                          bad = 1
+                      else:
+                          for lineno, row in block[1:]:
+                              if cols(row) != head:
+                                  print(f"::error::{path}:{lineno}: {cols(row)} columns, header has {head}")
+                                  bad = 1
+                  block = []
+          print("table shapes OK" if not bad else "table defects found")
+          sys.exit(bad)
+          PY
