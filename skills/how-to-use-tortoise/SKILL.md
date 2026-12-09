@@ -299,7 +299,9 @@ These run against a local FalkorDB via the SDK — the self-hosted path. Hosted 
 
 ### `graph-scripts/file_pricing_decision.py`
 
-Compares Pro/Team pricing options ($29/$49/$79) using criteria (competitor positioning, conversion rate, ARPU) and findings (devtool sweetspot, OSS conversion rates). Wires IMPL from evidence, and records the choice with `selectedIn` edges — the model writes no rejection (a non-selected option simply has no `selectedIn` edge). EP computes per-option confidence. **⚠️ Superseded prices — this is a worked example of the flow, not our price list.** The decided tiers are **free $0 · solo $9 · pro $25 · team $149** in the tortoise repo's `product/pricing.json` (`owner_confirmed: 2026-08-07`).
+Compares Pro/Team pricing options ($29/$49/$79) using criteria (competitor positioning, conversion rate, ARPU) and findings (devtool sweetspot, OSS conversion rates). Wires IMPL from evidence and NAND to the options it rejects — this script predates the `selectedIn` edge,
+which is how a decision records its choice today, so a new decision needs no rejection edge at all.
+EP computes per-option confidence. **⚠️ Superseded prices — this is a worked example of the flow, not our price list.** The decided tiers are **free $0 · solo $9 · pro $25 · team $149** in the tortoise repo's `product/pricing.json` (`owner_confirmed: 2026-08-07`).
 
 ### `graph-scripts/decide_licensing.py`
 
@@ -457,6 +459,8 @@ Layer-3 predicate (the domain verb: `fixes`, `deploysTo`, `bearsOn`) — and it 
 direction. An unknown word **warns and the write proceeds** (warn-not-block, never refuses); a retired
 word (e.g. `opposes`) resolves to its canonical replacement. (Hosted: `tortoise_create_operator`;
 self-hosted: `sdk.create_operator`.)
+
+### Choice sets — when several things stand in the SAME relationship
 
 **A single thing** gets a predicate (`hasPart`, `addresses`). **Several things standing in the same relationship** get a SET — one source entity plus its members — and the word you pass derives the set's charge:
 
