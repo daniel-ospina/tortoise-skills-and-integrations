@@ -114,7 +114,9 @@ creates the `:Event`, the `:Object` and the `:Point` alike.
    Nothing here takes an `"option"` kind.
 3. **Record the decision menu** — link each candidate option to the decision
    Event with `tortoise_link_entities(relation="consideredIn", from_id=<option_id>, to_id=<decision_id>)`
-   (or group alternatives with `tortoise_choices`).
+   (required so `tortoise_rank_options` sees the menu; optionally also group
+   mutually exclusive alternatives with `tortoise_choices` in addition to
+   `consideredIn`, never instead of it).
 4. **Create criteria and findings as `statement` Points** —
    `tortoise_create_entity(type="point", name=<claim_text>, props={"pointKind": "statement", "credibility": "high|medium|low"})`,
    deduped by content so a re-run converges.
@@ -154,7 +156,7 @@ creates the `:Event`, the `:Object` and the `:Point` alike.
 
 ### Output contract
 
-```
+```text
 Decision: <name> (<decision_id>)
 Options ranked by EP scenario confidence (read-only):
   1. <option_name> (<option_id>) — <confidence> (basis: scenario) — top reasons: <edges>

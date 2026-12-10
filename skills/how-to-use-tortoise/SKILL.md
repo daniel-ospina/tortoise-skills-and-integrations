@@ -41,7 +41,7 @@ The write operations appear once in this skill (by operation name). Invoke them 
 | Rate / annotate operator (SUPPORT) | `tortoise_adjust_relationship(id=..., bias=..., precision=..., consistency=..., directness=...)` | `sdk.adjust_relationship(id, bias=..., precision=..., consistency=..., directness=...)` |
 | Supersede node | `tortoise_supersede_knowledge(old_id=..., new_id=...)` | `sdk.supersede_knowledge(old_id, new_id)` |
 | Invalidate / retract claim | `tortoise_supersede_knowledge(old_id=..., new_id=..., transfer_edges=False)` or `tortoise_update_knowledge(id=..., invalid_at=...)` | `sdk.supersede_knowledge(old_id, new_id, transfer_edges=False)` |
-| Delete node (2-step) | `tortoise_delete_knowledge(id=..., dry_run=True)` then `tortoise_delete_knowledge(id=..., confirmation=<token>)` | `sdk.delete_knowledge(id, ...)` |
+| Delete node (2-step) | `tortoise_delete_knowledge(id=..., dry_run=True)` then `tortoise_delete_knowledge(id=..., confirmation=<token>)` | `sdk.delete_knowledge(id)` |
 | Update node | `tortoise_update_knowledge(id=..., props=...)` | `sdk.update_knowledge(id, props=...)` |
 | Check / compute confidence | `tortoise_check_confidence(claim_id=...)` / `tortoise_check_confidence(recompute=True, ...)` | `sdk.check_confidence(...)` |
 | Rank decision options (read-only) | `tortoise_rank_options(decision=<decision_event_id>)` | `sdk._rank_options(decision_id)` |
@@ -115,7 +115,7 @@ When a claim faces challenge, you have two tools. They address different things:
 
 ### Quick Decision Tree
 
-```
+```text
 Challenge received:
 ├─ Claim is FACTUALLY WRONG? → NAND the Point directly (truth attack)
 ├─ Claim is TRUE but OVERSTATED / WEAK FIT? → tortoise_adjust_relationship(id=<op>, reason=..., magnitude=..., charge="decrease")
@@ -147,7 +147,7 @@ Challenge received:
 
 A decision's criteria shouldn't float. They should trace back to who needs them and why. The chain flows from customer-facing needs down to architecture choices:
 
-```
+```text
 [domain concepts from expansion packs] → Criterion → Argument → Option
 ```
 
@@ -202,10 +202,10 @@ The most common high-value agent operation: comparing candidate options against 
 
 ## Pattern (#15147 model)
 
-```
+```text
 1. Create a decision Event: tortoise_create_entity(type="event", name=..., props={"eventKind": "decision"})
 2. Create/reference options as ordinary entities (draft Objects if not yet real; existing entities as-is)
-   and link each to the decision via consideredIn (or tortoise_choices)
+   and link each to the decision via consideredIn (and optionally group mutually exclusive sets with tortoise_choices — never instead of consideredIn)
 3. File criteria and findings as statement Points (with credibility and Source provenance)
 4. Wire criteria/findings → options via IMPL (supports) or NAND (opposes) using tortoise_link_entities(..., operator=True)
 5. Modulate/rate operators with tortoise_adjust_relationship where fit or quality varies
@@ -338,7 +338,7 @@ Kind values are expanded through pack registries before queries execute. When yo
 
 This means `tortoise_search_knowledge(query="auth bug", kind="WorkItem")` matches both dev and PM work items automatically. No manual kind expansion needed.
 
-Pack relations are queryable via `list_relations()`, which returns declared edge schemas with fromKind/toKind/mechanism triplets across all installed packs.
+Pack kinds and relations are queryable via `tortoise_graph_overview(section="taxonomy")` (self-hosted: `sdk.graph_overview(section="taxonomy")`), which returns registered kinds and edge schemas across all installed packs.
 
 ## Degradation Behavior
 
@@ -381,7 +381,7 @@ self-hosted: `sdk.link_entities`.)
 
 **Backward compatibility:** existing operators without a `direction` property default to bidirectional in EP (with a warning log). Self-hosted: run `graph-scripts/migrate_direction.py` to backfill `direction` on existing operators per their old semantics (NAND / hasPart / part-of → bidirectional; other IMPL → unidirectional). Hosted tenants do not run graph-scripts — the hosted API does not expose them.
 
-**Strength:** Set via `tortoise_refresh_confidence(scope="baseline", point_id=operator_id, alpha=..., beta=...)` (self-hosted: `sdk.refresh_confidence`). High alpha = strong support. High beta = strong contradiction.
+**Strength & operator weighting:** Use `tortoise_adjust_relationship(id=<operator_id>, ...)` (relevance modulation or SUPPORT rating) on hosted and self-hosted MCP. Direct baseline alpha/beta writes (`tortoise_refresh_confidence(scope="baseline", ...)`) are **stdio/self-hosted operator-only** — `tortoise_refresh_confidence` is HTTP-excluded on hosted MCP (`sdk.refresh_confidence(scope="changed"|"graph")` only triggers recomputation).
 
 ```python
 # The relation carries the meaning; IMPL is the mechanism for "supports".
@@ -417,21 +417,18 @@ Returns sources grouped by `sourceKind` with point counts — where data came FR
 
 ## Pack Registry
 
-Packs declare what KINDS and RELATIONS can exist:
+Packs declare what KINDS and RELATIONS can exist — inspect them with the taxonomy section:
 
 ```python
-# What edge types are registered across all installed packs?
-sdk.list_relations()  # returns fromKind/toKind/mechanism triplets
-
-# What kinds does a pack declare (including subclass/equivalence expansion)?
-sdk.expand_kind("WorkItem")  # returns ["WorkItem", "dev:issue", "pm:issue", ...]
+sdk.graph_overview(section="taxonomy")
+# or via MCP: tortoise_graph_overview(section="taxonomy")
 ```
 
 ## Discovery Checklist
 
 - [ ] Ran `tortoise_graph_overview(section="pointkinds")` before creating new points — know what structural types exist
 - [ ] Ran `tortoise_graph_overview(section="sources")` if the data has provenance — know where existing data came from
-- [ ] Used pack-registered kinds for new points (check `list_relations()` / `expand_kind()`)
+- [ ] Used pack-registered kinds for new points (check `tortoise_graph_overview(section="taxonomy")`)
 - [ ] For decision comparisons: ranked candidates read-only via `tortoise_rank_options(decision=<decision_id>)`
 
 ---
@@ -463,13 +460,13 @@ sdk.graph_overview(section="taxonomy")  # or section="status" — returns counts
 
 Or via MCP:
 
-```
+```text
 tortoise_graph_overview(section="structure")  # returns {total, operators, gateN_*, gate_total}; zero total on an empty/wrong graph
 ```
 
 ## Common Failure Mode
 
-```
+```text
 Agent: "Let me search for licensing evidence..."
        (TORTOISE_DB_URI unset → MCP server refused to start, or a script fell back
         to embedded/empty redislite)
@@ -553,9 +550,11 @@ explicit, NEVER automatic. An explicit `status:"live"` on a point item
 under gated is a VIOLATION (row 9 — case variants, nested `props:{...}`,
 and terminal statuses too). The sanctioned promotion routes:
 
-- `tortoise_update_knowledge(id, props={"status": "live"})` or
-  `tortoise_refresh_confidence(scope="promote", point_id=id)` — the guarded
-  draft→live promote.
+- `tortoise_update_knowledge(id, props={"status": "live"})` — the guarded
+  draft→live promote (works on both hosted HTTP MCP and self-hosted;
+  stdio/self-hosted operators can also call
+  `tortoise_refresh_confidence(scope="promote", point_id=id)`, which is
+  HTTP-excluded on hosted MCP).
 - `promotion_policy="auto"` opts into #131 parity (source auto-promotion on
   first edge write) — the migration path from the old default.
 
