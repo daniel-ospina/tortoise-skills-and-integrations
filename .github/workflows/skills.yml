@@ -1,8 +1,9 @@
 name: skills
 
 # This repo AUTHORS the three Tortoise skill documents that customers and agents read
-# first, and until now it had no verification at all: a retired predicate, a broken
-# table or a missing fence could reach a customer unnoticed. That absence is also why
+# first, and until now it had no verification at all: a retired predicate taught as a
+# market fact, or a skill document that stops parsing as one, could reach a customer
+# unnoticed. That absence is also why
 # an empty check surface made the merge rail unanswerable here — a repo with no
 # workflows cannot produce the head-bound evidence a merge gate wants.
 #
@@ -94,64 +95,12 @@ jobs:
           fi
           echo "no two-entity NAND pair found"
 
-      - name: Markdown tables have a consistent column count (fenced code excluded)
-        run: |
-          set -euo pipefail
-          # A rolled table silently drops columns on the rendered page, and skills are
-          # read as rendered markdown. Fenced blocks are SKIPPED — review measured that
-          # treating a fence's `|` lines as table rows produced a false red.
-          python3 - <<'PY'
-          import glob, re, sys
-
-          def cols(text):
-              return len(re.split(r'(?<!\\)\|', text.strip())) - 2
-
-          bad = 0
-          for path in sorted(glob.glob("skills/*/SKILL.md")):
-              lines = open(path, encoding="utf-8").read().splitlines()
-
-              def close(block):
-                  global bad
-                  if len(block) < 2:
-                      return
-                  head = cols(block[0][1])
-                  if head < 1:
-                      print(f"::error::{path}:{block[0][0]}: table header has no columns")
-                      bad = 1
-                      return
-                  for lineno, row in block[1:]:
-                      if cols(row) != head:
-                          print(f"::error::{path}:{lineno}: {cols(row)} columns, header has {head}")
-                          bad = 1
-
-              block = []
-              fence = None          # the opener we are inside, e.g. "```" or "~~~"
-              fence_line = 0
-              for i, line in enumerate(lines + [""], start=1):
-                  stripped = line.lstrip()
-                  opener = stripped[:3]
-                  if fence is None and opener in ("```", "~~~"):
-                      fence, fence_line = opener, i
-                      close(block)
-                      block = []
-                      continue
-                  if fence is not None:
-                      if stripped.startswith(fence):
-                          fence = None
-                      continue
-                  if stripped.startswith("|"):
-                      block.append((i, line))
-                      continue
-                  close(block)
-                  block = []
-
-              # An UNCLOSED fence used to swallow the rest of the file, so a ragged
-              # table behind it passed silently. Fail closed instead: the document is
-              # malformed whether or not a table hides behind the fence.
-              if fence is not None:
-                  print(f"::error::{path}:{fence_line}: code fence opened here is never closed")
-                  bad = 1
-
-          print("table shapes OK" if not bad else "table defects found")
-          sys.exit(bad)
-          PY
+      # ⛔ A third check was written and REMOVED here: "markdown tables have a consistent
+      # column count". It was founded on a premise never verified — that a short row
+      # "silently drops columns on the rendered page". It does not: GFM (and GitHub's
+      # renderer) PAD a short row with empty cells, so the page shows every column and
+      # nothing is lost. A hand-rolled pipe counter then produced false PASSes (tables
+      # without outer pipes, tables in blockquotes) and false REDs (nested fences) across
+      # two review rounds, and when it was replaced with a real parser the parser agreed
+      # with GFM: there is no defect to detect. A check with no failure behind it is
+      # machinery, not a guard — removed rather than tuned for a third round.
