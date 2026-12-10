@@ -7,10 +7,10 @@ name: skills
 # an empty check surface made the merge rail unanswerable here — a repo with no
 # workflows cannot produce the head-bound evidence a merge gate wants.
 #
-# ⛔ Scope is deliberately narrow. ON `main` TODAY STEP 2 IS RED, and that is the
-# point: the retired two-entity row is still in `skills/how-to-use-tortoise/SKILL.md`
-# and this PR is what removes it. So the honest statement is — every step is green on
-# THIS PR's head, and step 2 stays red on `main` until this merges. A check that
+# ⛔ Scope is deliberately narrow: ONE check, that the skill documents are well-formed.
+# Everything this file once tried to assert about their PROSE was removed — see the note
+# at the bottom — because a regex cannot enforce a meaning, and each attempt failed
+# open on variants of the claim it was named for. A check that
 # claimed to be green on a tree where it is red would be the failure this file exists
 # to prevent. (An earlier version of this comment claimed "every check is green on
 # main today"; review measured that false.)
@@ -63,44 +63,33 @@ jobs:
             if [ -z "$closer" ]; then
               echo "::error::$f opens frontmatter and never closes it"; fail=1; continue
             fi
-            if ! awk -v end="$closer" 'NR>1 && NR<end && /^name:/ {found=1} END {exit found?0:1}' "$f"; then
-              echo "::error::$f frontmatter has no name: key"; fail=1; continue
+            # `name:` with nothing after it satisfies "there is a name: key" and names
+            # nothing — review measured that passing.
+            if ! awk -v end="$closer" 'NR>1 && NR<end && /^name:[[:space:]]*[^[:space:]]/ {found=1} END {exit found?0:1}' "$f"; then
+              echo "::error::$f frontmatter has no non-empty name: value"; fail=1; continue
             fi
           done
           echo "checked ${#dirs[@]} skill directories"
           exit "$fail"
 
-      - name: No TABLE ROW presents two ENTITIES as a mutuallyExclusive market pair
-        run: |
-          set -euo pipefail
-          # A market fact is a SET — one source entity plus its members — and the word
-          # carries the charge. A bare pair is a CLAIM, so `finding opposes option` and
-          # `issue blocks issue` stay legal; what must not come back is the retired
-          # spelling binding two COMPANIES to a NAND pair.
-          #
-          # ⚠️ Scoped exactly as it is named: it detects the RETIRED SPELLING in a table
-          # row. It does not detect a paraphrase ("Feature is a rival of Competitor") —
-          # that is a judgement about prose and stays a human review concern. Do not
-          # widen the name to imply coverage this does not have.
-          #
-          # ⛔ No body-phrase exemption: an earlier version excluded one prose phrase by
-          # name with `grep -v`, so re-adding the bad row next to that phrase passed.
-          # The pattern below matches only rows whose WORD cell is `mutuallyExclusive`;
-          # the synonym bullet is prose, not a row, so it needs no exemption.
-          hits=$(grep -rnE '^\s*\|[^|]*mutuallyExclusive[^|]*\|[^|]*NAND[^|]*\|.*[Cc]ompetesWith' skills/ || true)
-          if [ -n "$hits" ]; then
-            echo "::error::two entities presented as a mutuallyExclusive market pair — record a choice set instead"
-            echo "$hits"
-            exit 1
-          fi
-          echo "no two-entity NAND pair found"
-
-      # ⛔ A third check was written and REMOVED here: "markdown tables have a consistent
-      # column count". It was founded on a premise never verified — that a short row
-      # "silently drops columns on the rendered page". It does not: GFM (and GitHub's
-      # renderer) PAD a short row with empty cells, so the page shows every column and
-      # nothing is lost. A hand-rolled pipe counter then produced false PASSes (tables
-      # without outer pipes, tables in blockquotes) and false REDs (nested fences) across
-      # two review rounds, and when it was replaced with a real parser the parser agreed
-      # with GFM: there is no defect to detect. A check with no failure behind it is
-      # machinery, not a guard — removed rather than tuned for a third round.
+      # ⛔ TWO further checks were written and REMOVED from this file, both for the same
+      # reason: they were regexes pretending to be semantic detectors, and each review
+      # round found another way to write the same bad thing past them.
+      #
+      # 1. "no TABLE ROW presents two entities as a mutuallyExclusive market pair" — it
+      #    keyed on the literal spelling in fixed cells, so a capitalised
+      #    `MutuallyExclusive`, a blockquoted row, a row with the cells reordered, and a
+      #    row written without outer pipes ALL passed green. It failed open on variants
+      #    of the very claim it was named for.
+      # 2. "markdown tables have a consistent column count" — GFM PADS a short row with
+      #    empty cells (spec §4.10), so nothing is lost and there was no defect; the
+      #    hand-rolled counter that tried anyway also produced false REDs on nested
+      #    fences and on an omitted trailing pipe.
+      #
+      # The lesson is the same one the skill itself teaches: the word carries the
+      # meaning, and a pattern that matches SPELLINGS cannot enforce a MEANING. Whether a
+      # document says two companies are alternatives, or that a membership carries no
+      # charge, is a judgement about prose — it belongs to review, and review is what
+      # caught every real defect on this branch. What stays here is the mechanical part
+      # that a pattern CAN do soundly: the documents are well-formed.
+      #

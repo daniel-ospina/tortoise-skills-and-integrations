@@ -1,13 +1,13 @@
 ---
 name: how-to-use-tortoise
-description: Create points, operators, mitigations, NANDs, supersede, delete, and annotate on the Tortoise graph. Use when asked to write to the Tortoise graph — creating points, operators, mitigations, NAND edges, superseding points, deleting, or annotating.
+description: Create points, operators, mitigations, NANDs, supersede, delete, annotate, and record CHOICE SETS on the Tortoise graph. Use when asked to write to the Tortoise graph — creating points, operators or choice sets (alternatives, collaborators, a market's members), mitigations, NAND edges, superseding points, deleting, annotating, or recording which option a decision chose.
 domain: capability
 type: Workflow
 status: live
 tags: [tortoise, graph, epistemology, knowledge-graph, operations, search, entity-type, pack, decision-comparison, discovery]
-summary: "Safe Tortoise graph write operations — teaches edge semantics (IMPL vs NAND), mitigation ranges, supersession cleanup, sourceKind taxonomy, annotation rules, decision comparison workflow, structural discovery, and ID fragmentation. Routed for hosted (MCP tools) and self-hosted (SDK) invocation."
+summary: "Safe Tortoise graph write operations — teaches choice sets (the three words that carry a charge over a membership, and the door that writes them), edge semantics (IMPL vs NAND), mitigation ranges, supersession cleanup, sourceKind taxonomy, annotation rules, decision comparison workflow, structural discovery, and ID fragmentation. Routed for hosted (MCP tools) and self-hosted (SDK) invocation."
 created: 2026-07-14
-updated: 2026-12-08
+updated: 2026-12-09
 allowed-tools: read write edit bash grep find
 ---
 
