@@ -1,0 +1,95 @@
+name: skills
+
+# This repo AUTHORS the three Tortoise skill documents that customers and agents read
+# first, and until now it had no verification at all: a retired predicate taught as a
+# market fact, or a skill document that stops parsing as one, could reach a customer
+# unnoticed. That absence is also why
+# an empty check surface made the merge rail unanswerable here — a repo with no
+# workflows cannot produce the head-bound evidence a merge gate wants.
+#
+# ⛔ Scope is deliberately narrow: ONE check, that the skill documents are well-formed.
+# Everything this file once tried to assert about their PROSE was removed — see the note
+# at the bottom — because a regex cannot enforce a meaning, and each attempt failed
+# open on variants of the claim it was named for. A check that
+# claimed to be green on a tree where it is red would be the failure this file exists
+# to prevent. (An earlier version of this comment claimed "every check is green on
+# main today"; review measured that false.)
+#
+# What is deliberately NOT gated: `agent-infra`'s `check-skill-lint.mjs`, which reports
+# seven pre-existing findings in these files (`subjects.team` frontmatter plus mandatory
+# blocks in `tortoise-decide` and `tortoise-file-finding`). Wiring it in today would
+# open this repo with a red gate. Burning that debt down and then pinning the checker is
+# the follow-up; the omission is a decision, not an oversight.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  skill-documents:
+    name: skill documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Every skill directory carries a real SKILL.md (opening AND closing frontmatter)
+        run: |
+          set -euo pipefail
+          fail=0
+          shopt -s nullglob
+          dirs=(skills/*/)
+          if [ ${#dirs[@]} -eq 0 ]; then
+            echo "::error::no skill directories found — this check would pass vacuously"
+            exit 1
+          fi
+          for dir in "${dirs[@]}"; do
+            f="$dir/SKILL.md"
+            if [ ! -f "$f" ]; then
+              echo "::error::$dir has no SKILL.md"
+              fail=1
+              continue
+            fi
+            # A file that is just `---` satisfies "opens with a delimiter" and has no
+            # frontmatter at all: review found that false PASS. Require the CLOSING
+            # delimiter and a `name:` between them.
+            head -1 "$f" | grep -qx -- '---' || {
+              echo "::error::$f does not open with a frontmatter delimiter"; fail=1; continue; }
+            closer=$(awk 'NR>1 && $0=="---" {print NR; exit}' "$f")
+            if [ -z "$closer" ]; then
+              echo "::error::$f opens frontmatter and never closes it"; fail=1; continue
+            fi
+            # `name:` with nothing after it satisfies "there is a name: key" and names
+            # nothing — review measured that passing.
+            if ! awk -v end="$closer" 'NR>1 && NR<end && /^name:[[:space:]]*[^[:space:]]/ {found=1} END {exit found?0:1}' "$f"; then
+              echo "::error::$f frontmatter has no non-empty name: value"; fail=1; continue
+            fi
+          done
+          echo "checked ${#dirs[@]} skill directories"
+          exit "$fail"
+
+      # ⛔ TWO further checks were written and REMOVED from this file, both for the same
+      # reason: they were regexes pretending to be semantic detectors, and each review
+      # round found another way to write the same bad thing past them.
+      #
+      # 1. "no TABLE ROW presents two entities as a mutuallyExclusive market pair" — it
+      #    keyed on the literal spelling in fixed cells, so a capitalised
+      #    `MutuallyExclusive`, a blockquoted row, a row with the cells reordered, and a
+      #    row written without outer pipes ALL passed green. It failed open on variants
+      #    of the very claim it was named for.
+      # 2. "markdown tables have a consistent column count" — GFM PADS a short row with
+      #    empty cells (spec §4.10), so nothing is lost and there was no defect; the
+      #    hand-rolled counter that tried anyway also produced false REDs on nested
+      #    fences and on an omitted trailing pipe.
+      #
+      # The lesson is the same one the skill itself teaches: the word carries the
+      # meaning, and a pattern that matches SPELLINGS cannot enforce a MEANING. Whether a
+      # document says two companies are alternatives, or that a membership carries no
+      # charge, is a judgement about prose — it belongs to review, and review is what
+      # caught every real defect on this branch. What stays here is the mechanical part
+      # that a pattern CAN do soundly: the documents are well-formed.
+      #
