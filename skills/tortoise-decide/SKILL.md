@@ -89,10 +89,12 @@ score came from a scenario rather than committed belief).
    competition/mutual exclusivity (`tortoise_choices` / `NAND`).
 8. **Rank and close the decision.** Call `tortoise_rank_options(decision=<decision_id>)`
    to present the ranked options with scenario confidence and top reasons. When
-   the user decides, record the selection (`selectedIn` via `tortoise_choices`
-   or `tortoise_link_entities`) and set `endedAt` on the decision Event via
-   `tortoise_update_knowledge`. If the decision concludes without selecting any
-   option or is called off, close it without a `selectedIn` edge.
+   the user decides, record the selection via
+   `tortoise_link_entities(relation="selectedIn", from_id=<winner_id>, to_id=<decision_id>)`
+   and set `endedAt` on the decision Event via `tortoise_update_knowledge`.
+   (Use `tortoise_choices` only to group mutually exclusive option sets, never
+   to record selection.) If the decision concludes without selecting any option
+   or is called off, close it without a `selectedIn` edge.
 
 ## Execution (tool-based — MCP tools)
 
@@ -141,7 +143,8 @@ creates the `:Event`, the `:Object` and the `:Point` alike.
    before presenting (confirms no orphan operators and well-formed edges).
 9. **Close the decision** — when the user chooses, link the winner(s) via
    `tortoise_link_entities(relation="selectedIn", from_id=<winner_id>, to_id=<decision_id>)`
-   (or `tortoise_choices`) and stamp `endedAt` via
+   (never `tortoise_choices`, which records mutually exclusive sets rather than
+   selection) and stamp `endedAt` via
    `tortoise_update_knowledge(id=<decision_id>, props={"endedAt": <iso_utc>})`.
 
 ### Output contract

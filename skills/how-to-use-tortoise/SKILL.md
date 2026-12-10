@@ -211,7 +211,7 @@ The most common high-value agent operation: comparing candidate options against 
 5. Modulate/rate operators with tortoise_adjust_relationship where fit or quality varies
 6. Rank read-only with tortoise_rank_options(decision=<decision_id>) — ranks both draft and live options
    without mutating committed graph beliefs
-7. Close by recording selectedIn (via tortoise_choices or tortoise_link_entities) and endedAt on the decision Event
+7. Close by recording selectedIn via tortoise_link_entities(relation="selectedIn", from_id=<winner_id>, to_id=<decision_id>) and endedAt on the decision Event (use tortoise_choices for mutually exclusive option sets, not selection)
 ```
 
 ⛔ **Never write `pointKind: "option"`, `"criterion"`, or `"evidence"`.** Those are roles, not kinds (#14910 / #15147). Options are entities; criteria and findings are `statement` Points; the decision is an `Event` with `eventKind: "decision"`.
