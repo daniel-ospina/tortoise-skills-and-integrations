@@ -6,14 +6,19 @@ name: skills
 # an empty check surface made the merge rail unanswerable here — a repo with no
 # workflows cannot produce the head-bound evidence a merge gate wants.
 #
-# ⛔ Scope is deliberately narrow and every check here is GREEN on main today. A gate
-# that starts red teaches people to ignore gates. The three steps below catch the two
-# failure classes that actually reached this file (a two-entity NAND pair taught as a
-# market fact, and a skill document that stops being a skill document), and nothing
-# else — frontmatter CONVENTIONS (subjects.team and the mandatory blocks) are an
-# agent-infra fleet standard with pre-existing debt in two of these files, so they are
-# not gated here yet. Burning that debt down and then adding
-# `check-skill-lint.mjs` is the follow-up, not a day-one red.
+# ⛔ Scope is deliberately narrow. ON `main` TODAY STEP 2 IS RED, and that is the
+# point: the retired two-entity row is still in `skills/how-to-use-tortoise/SKILL.md`
+# and this PR is what removes it. So the honest statement is — every step is green on
+# THIS PR's head, and step 2 stays red on `main` until this merges. A check that
+# claimed to be green on a tree where it is red would be the failure this file exists
+# to prevent. (An earlier version of this comment claimed "every check is green on
+# main today"; review measured that false.)
+#
+# What is deliberately NOT gated: `agent-infra`'s `check-skill-lint.mjs`, which reports
+# seven pre-existing findings in these files (`subjects.team` frontmatter plus mandatory
+# blocks in `tortoise-decide` and `tortoise-file-finding`). Wiring it in today would
+# open this repo with a red gate. Burning that debt down and then pinning the checker is
+# the follow-up; the omission is a decision, not an oversight.
 
 on:
   pull_request:
@@ -31,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Every skill directory carries a SKILL.md with frontmatter
+      - name: Every skill directory carries a real SKILL.md (opening AND closing frontmatter)
         run: |
           set -euo pipefail
           fail=0
@@ -48,23 +53,40 @@ jobs:
               fail=1
               continue
             fi
-            if [ "$(head -1 "$f")" != "---" ]; then
-              echo "::error::$f does not open with a frontmatter delimiter"
-              fail=1
+            # A file that is just `---` satisfies "opens with a delimiter" and has no
+            # frontmatter at all: review found that false PASS. Require the CLOSING
+            # delimiter and a `name:` between them.
+            head -1 "$f" | grep -qx -- '---' || {
+              echo "::error::$f does not open with a frontmatter delimiter"; fail=1; continue; }
+            closer=$(awk 'NR>1 && $0=="---" {print NR; exit}' "$f")
+            if [ -z "$closer" ]; then
+              echo "::error::$f opens frontmatter and never closes it"; fail=1; continue
+            fi
+            if ! awk -v end="$closer" 'NR>1 && NR<end && /^name:/ {found=1} END {exit found?0:1}' "$f"; then
+              echo "::error::$f frontmatter has no name: key"; fail=1; continue
             fi
           done
           echo "checked ${#dirs[@]} skill directories"
           exit "$fail"
 
-      - name: No skill presents two ENTITIES as a mutuallyExclusive market pair
+      - name: No TABLE ROW presents two ENTITIES as a mutuallyExclusive market pair
         run: |
           set -euo pipefail
           # A market fact is a SET — one source entity plus its members — and the word
           # carries the charge. A bare pair is a CLAIM, so `finding opposes option` and
           # `issue blocks issue` stay legal; what must not come back is the retired
           # spelling binding two COMPANIES to a NAND pair.
-          hits=$(grep -rnE 'mutuallyExclusive.*NAND.*[Cc]ompetesWith' skills/ \
-                 | grep -v 'Older spellings are synonyms' || true)
+          #
+          # ⚠️ Scoped exactly as it is named: it detects the RETIRED SPELLING in a table
+          # row. It does not detect a paraphrase ("Feature is a rival of Competitor") —
+          # that is a judgement about prose and stays a human review concern. Do not
+          # widen the name to imply coverage this does not have.
+          #
+          # ⛔ No `grep -v <phrase>` exemption: an earlier version excluded any line
+          # containing "Older spellings are synonyms", so re-adding the bad row next to
+          # that phrase passed. The pattern below matches only rows whose WORD cell is
+          # `mutuallyExclusive`, and the synonym bullet is prose, not a row.
+          hits=$(grep -rnE '^\s*\|[^|]*\*\*?mutuallyExclusive\*\*?[^|]*\|[^|]*NAND[^|]*\|.*[Cc]ompetesWith' skills/ || true)
           if [ -n "$hits" ]; then
             echo "::error::two entities presented as a mutuallyExclusive market pair — record a choice set instead"
             echo "$hits"
@@ -72,34 +94,50 @@ jobs:
           fi
           echo "no two-entity NAND pair found"
 
-      - name: Markdown tables have a consistent column count
+      - name: Markdown tables have a consistent column count (fenced code excluded)
         run: |
           set -euo pipefail
-          # A rolled table silently drops columns on the rendered page; skills are read
-          # as rendered markdown, so a mis-shaped table is a content defect.
+          # A rolled table silently drops columns on the rendered page, and skills are
+          # read as rendered markdown. Fenced blocks are SKIPPED — review measured that
+          # treating a fence's `|` lines as table rows produced a false red.
           python3 - <<'PY'
-          import glob, sys, re
+          import glob, re, sys
+
+          def cols(text):
+              return len(re.split(r'(?<!\\)\|', text.strip())) - 2
+
           bad = 0
-          for path in glob.glob("skills/*/SKILL.md"):
+          for path in sorted(glob.glob("skills/*/SKILL.md")):
               lines = open(path, encoding="utf-8").read().splitlines()
+              in_fence = False
               block = []
+
+              def close(block, path):
+                  global bad
+                  if len(block) < 2:
+                      return
+                  head = cols(block[0][1])
+                  if head < 1:
+                      print(f"::error::{path}:{block[0][0]}: table header has no columns")
+                      bad = 1
+                      return
+                  for lineno, row in block[1:]:
+                      if cols(row) != head:
+                          print(f"::error::{path}:{lineno}: {cols(row)} columns, header has {head}")
+                          bad = 1
+
               for i, line in enumerate(lines + [""], start=1):
+                  if line.lstrip().startswith("```"):
+                      in_fence = not in_fence
+                      close(block, path); block = []
+                      continue
+                  if in_fence:
+                      continue
                   if line.lstrip().startswith("|"):
                       block.append((i, line))
                       continue
-                  if len(block) >= 2:
-                      def cols(t):
-                          return len(re.split(r'(?<!\\)\|', t.strip())) - 2
-                      head = cols(block[0][1])
-                      if head < 1:
-                          print(f"::error::{path}:{block[0][0]}: table header has no columns")
-                          bad = 1
-                      else:
-                          for lineno, row in block[1:]:
-                              if cols(row) != head:
-                                  print(f"::error::{path}:{lineno}: {cols(row)} columns, header has {head}")
-                                  bad = 1
-                  block = []
+                  close(block, path); block = []
+
           print("table shapes OK" if not bad else "table defects found")
           sys.exit(bad)
           PY
