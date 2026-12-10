@@ -44,7 +44,7 @@ The write operations appear once in this skill (by operation name). Invoke them 
 | Delete node (2-step) | `tortoise_delete_knowledge(id=..., dry_run=True)` then `tortoise_delete_knowledge(id=..., confirmation=<token>)` | `sdk.delete_knowledge(id, ...)` |
 | Update node | `tortoise_update_knowledge(id=..., props=...)` | `sdk.update_knowledge(id, props=...)` |
 | Check / compute confidence | `tortoise_check_confidence(claim_id=...)` / `tortoise_check_confidence(recompute=True, ...)` | `sdk.check_confidence(...)` |
-| Rank decision options (read-only) | `tortoise_rank_options(decision=<decision_event_id>)` | `sdk._rank_options(decision_id)` |
+| Rank decision options (read-only) | `tortoise_rank_options(decision=<decision_event_id>)` | no PUBLIC SDK door — the MCP tool works self-hosted; `sdk._rank_options(decision_id)` exists but is INTERNAL, with no compatibility promise |
 | Check structure / overview | `tortoise_graph_overview(section="structure_check"\|"status"\|"taxonomy"\|"pointkinds"\|"sources")` | `sdk.graph_overview(section=...)` |
 
 ### When the client blocks the call
@@ -141,7 +141,7 @@ Challenge received:
 | T3 | Tertiary Source | Synthesis, summaries, encyclopedias |
 | T4 | Speculative | Hypothetical, unverified claims |
 
-**Session provenance (#8171):** When filing a claim from an agent conversation with no external document URL, register the session as a `:Source` (`url="session:<session_id>"`, `sourceKind="agentSession"`) via `tortoise_register_source`, then pass the ref as a **props field in the create call**: `tortoise_create_entity(type="point", name=<claim>, props={"extractedFrom": "session:<session_id>"})`. `extractedFrom` is a props field, **not a link relation** — it creates the `:Source` and the `extractedFrom` edge in the same write. ⛔ `tortoise_link_entities(relation="extractedFrom", ...)` is REFUSED (`Unknown predicate: extractedFrom`: that door mints the structural `about*`/`references`/`wasDerivedFrom` edges and nothing else). Materialization is per node kind: a `document` **is** a `:Source` (D10), so never hand it `extractedFrom`. There is no **top-level** `source=` argument (the signature is `(type, name, props, goalState)`), but `source` is accepted INSIDE `props`: `props={"source": {"url": ...}}` is the inline route that wires an `object`/`subject`/`event` through `references` (measured: `(Source)-[:references]->(Object)`). `extractedFrom` is Point-shaped (ONTOLOGY §3.3) — on an `object`/`subject`/`event` it is stored as a plain, NON-traversable property and the reply carries an `extracted_from_inert` advisory whose remedy names exactly that inline `source`. To attach provenance to an existing **entity** after the fact, use `tortoise_link_entities(relation="references", from_id=<source_url>, to_id=<entity_id>, entity_label="Source"\|"Object"\|"Event"\|"Subject")` — the provenance writer, and note `from_id` is the SOURCE side.
+**Session provenance (#8171):** When filing a claim from an agent conversation with no external document URL, register the session as a `:Source` (`url="session:<session_id>"`, `sourceKind="agentSession"`) via `tortoise_register_source`, then pass the ref as a **props field in the create call**: `tortoise_create_entity(type="point", name=<claim>, props={"extractedFrom": "session:<session_id>"})`. `extractedFrom` is a props field, **not a link relation** — it creates the `:Source` and the `extractedFrom` edge in the same write. ⛔ `tortoise_link_entities(relation="extractedFrom", ...)` is REFUSED (`Unknown predicate: extractedFrom`: that door mints the structural `about*`/`references`/`wasDerivedFrom` edges and nothing else). Materialization is per node kind, and the distinction matters: `extractedFrom` WIRES a **Point** and a **document** — a document is the only ENTITY type it is declared for (`_ENTITY_SOURCE_LABELS = {"document": "Source"}`), so the `:Source` and the edge ARE created. There is no **top-level** `source=` argument (the signature is `(type, name, props, goalState)`), but `source` is accepted INSIDE `props`: `props={"source": {"url": ...}}` is the inline route that wires a `document`/`object`/`subject`/`event` through `references` (measured: `(Source)-[:references]->(Object)`). On an `object`/`subject`/`event` a declared `extractedFrom` is stored as a plain, NON-traversable property and the reply carries an `extracted_from_inert` advisory whose remedy names exactly that inline `source`. To attach provenance to an existing **entity** after the fact, use `tortoise_link_entities(relation="references", from_id=<source_url>, to_id=<entity_id>, entity_label="Source"\|"Object"\|"Event"\|"Subject")` — the provenance writer, and note `from_id` is the SOURCE side.
 
 ## Decision Provenance: Tracing Criteria to Customer Needs
 
@@ -404,7 +404,7 @@ sdk.graph_overview(section="pointkinds")
 # or via MCP: tortoise_graph_overview(section="pointkinds")
 ```
 
-Returns `[{pointKind, count}, ...]` ordered by count DESC — what structural types actually EXIST in the graph.
+Returns `[{"kind", "count", "pack"}, ...]` ordered by count DESC — what structural types actually EXIST in the graph. (⛔ The key is `kind`, not `pointKind`.)
 
 ## Listing Sources
 
