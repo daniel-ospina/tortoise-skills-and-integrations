@@ -460,10 +460,9 @@ Before any graph operation, confirm you're on the right database:
 # Via SDK — `status` is the right-database check; `pointkinds` lists the kinds
 # actually in use. (Measured: `status` -> {connected, counts, total_entities};
 # `pointkinds` -> [{"kind", "count", "pack"}]; `taxonomy` -> {label: count}.
-# ⛔ The SDK's `graph_overview` has NO graph-name section — the graph name comes
-# from the MCP container's `section="graphs"` (declared transport-only, served by
-# `tortoise_list_graphs`), which is the read that actually answers "which
-# database am I about to write to".)
+# ⛔ The SDK container has NO graph-name section — the graph name comes from the
+# MCP overview's `section="graphs"` (declared transport-only), which is the read
+# that actually answers "which database am I about to write to".)
 sdk.graph_overview(section="status")
 sdk.graph_overview(section="pointkinds")
 ```
