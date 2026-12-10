@@ -82,11 +82,11 @@ jobs:
           # that is a judgement about prose and stays a human review concern. Do not
           # widen the name to imply coverage this does not have.
           #
-          # ⛔ No `grep -v <phrase>` exemption: an earlier version excluded any line
-          # containing "Older spellings are synonyms", so re-adding the bad row next to
-          # that phrase passed. The pattern below matches only rows whose WORD cell is
-          # `mutuallyExclusive`, and the synonym bullet is prose, not a row.
-          hits=$(grep -rnE '^\s*\|[^|]*\*\*?mutuallyExclusive\*\*?[^|]*\|[^|]*NAND[^|]*\|.*[Cc]ompetesWith' skills/ || true)
+          # ⛔ No body-phrase exemption: an earlier version excluded one prose phrase by
+          # name with `grep -v`, so re-adding the bad row next to that phrase passed.
+          # The pattern below matches only rows whose WORD cell is `mutuallyExclusive`;
+          # the synonym bullet is prose, not a row, so it needs no exemption.
+          hits=$(grep -rnE '^\s*\|[^|]*mutuallyExclusive[^|]*\|[^|]*NAND[^|]*\|.*[Cc]ompetesWith' skills/ || true)
           if [ -n "$hits" ]; then
             echo "::error::two entities presented as a mutuallyExclusive market pair — record a choice set instead"
             echo "$hits"
@@ -109,10 +109,8 @@ jobs:
           bad = 0
           for path in sorted(glob.glob("skills/*/SKILL.md")):
               lines = open(path, encoding="utf-8").read().splitlines()
-              in_fence = False
-              block = []
 
-              def close(block, path):
+              def close(block):
                   global bad
                   if len(block) < 2:
                       return
@@ -126,17 +124,33 @@ jobs:
                           print(f"::error::{path}:{lineno}: {cols(row)} columns, header has {head}")
                           bad = 1
 
+              block = []
+              fence = None          # the opener we are inside, e.g. "```" or "~~~"
+              fence_line = 0
               for i, line in enumerate(lines + [""], start=1):
-                  if line.lstrip().startswith("```"):
-                      in_fence = not in_fence
-                      close(block, path); block = []
+                  stripped = line.lstrip()
+                  opener = stripped[:3]
+                  if fence is None and opener in ("```", "~~~"):
+                      fence, fence_line = opener, i
+                      close(block)
+                      block = []
                       continue
-                  if in_fence:
+                  if fence is not None:
+                      if stripped.startswith(fence):
+                          fence = None
                       continue
-                  if line.lstrip().startswith("|"):
+                  if stripped.startswith("|"):
                       block.append((i, line))
                       continue
-                  close(block, path); block = []
+                  close(block)
+                  block = []
+
+              # An UNCLOSED fence used to swallow the rest of the file, so a ragged
+              # table behind it passed silently. Fail closed instead: the document is
+              # malformed whether or not a table hides behind the fence.
+              if fence is not None:
+                  print(f"::error::{path}:{fence_line}: code fence opened here is never closed")
+                  bad = 1
 
           print("table shapes OK" if not bad else "table defects found")
           sys.exit(bad)
