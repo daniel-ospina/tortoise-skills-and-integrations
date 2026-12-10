@@ -381,7 +381,7 @@ self-hosted: `sdk.link_entities`.)
 
 **Backward compatibility:** existing operators without a `direction` property default to bidirectional in EP (with a warning log). Self-hosted: run `graph-scripts/migrate_direction.py` to backfill `direction` on existing operators per their old semantics (NAND / hasPart / part-of → bidirectional; other IMPL → unidirectional). Hosted tenants do not run graph-scripts — the hosted API does not expose them.
 
-**Strength:** Set via `tortoise_refresh_confidence(scope="baseline", point_id=operator_id, alpha=..., beta=...)` (self-hosted: `sdk.refresh_confidence`). High alpha = strong support. High beta = strong contradiction.
+**Strength:** Set via `tortoise_refresh_confidence(scope="baseline", point_id=operator_id, alpha=..., beta=...)` (MCP only — the SDK's `refresh_confidence(scope="changed"|"graph", claims=...)` RECOMPUTES and cannot set a prior). High alpha = strong support. High beta = strong contradiction.
 
 ```python
 # The relation carries the meaning; IMPL is the mechanism for "supports".
@@ -457,8 +457,12 @@ Supported URI schemes: `docker://` (local), `redis://` / `rediss://` (accepted s
 Before any graph operation, confirm you're on the right database:
 
 ```python
-# Via SDK
-sdk.graph_overview(section="taxonomy")  # or section="status" — returns counts, pointKinds, graph name
+# Via SDK — `status` is the right-database check; `pointkinds` lists the kinds
+# actually in use. (Measured: `status` -> {connected, counts, total_entities};
+# `pointkinds` -> [{"kind", "count", "pack"}]. Neither `taxonomy` ({label: count})
+# nor any other section returns the graph name.)
+sdk.graph_overview(section="status")
+sdk.graph_overview(section="pointkinds")
 ```
 
 Or via MCP:
