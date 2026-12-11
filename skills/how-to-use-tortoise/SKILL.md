@@ -564,7 +564,7 @@ They are different pipelines, and passing two is `ERR_INVALID`, not a merge.
 | arm | what it is | transport |
 |---|---|---|
 | `text=` | raw plain text / Markdown document | MCP **and** SDK, hosted HTTP included |
-| `conversation=` (turn list) | an agent session turn list — the capture arm, same gates/attribution as `tortoise_session_capture` | both |
+| `conversation=` (turn list) | an agent session turn list — the capture arm, carrying the session-capture path's own gates and attribution | both |
 | `conversation=` (transcript STRING, with `source_id=`) | the raw-transcript arm | ⛔ **stdio/CLI only** — a hosted HTTP client is refused and should pass `text=` or the turn-list arm instead |
 | `items=` | an already-distilled `{wing, room, content}` batch, two-tier dedup | both |
 
@@ -579,12 +579,12 @@ want gated `draft` promotion. Neither one is a directory walker: mining a whole
 corpus of staged documents is `tortoise mine-docs --dir <corpus> --db <graph>`, a
 **self-hosted CLI verb on every transport** (#1724), not a tool.
 
-⛔ **Do not call a retired name for this.**
-`tortoise_mine_knowledge_from_session`, `tortoise_checkpoint`,
-`tortoise_session_capture` and the single-transcript arm of
-`tortoise_mine_conversations` were all retired FORWARD into this door (#3883):
-they still answer through the warning shim and each reply names the container,
-but new work uses `tortoise_ingest_knowledge`.
+⛔ **Do not call a retired name for this.** The older session-capture,
+checkpoint and conversation-mining doors were all retired FORWARD into this one
+(#3883): they still answer through the warning shim and each reply names the
+container, but new work uses `tortoise_ingest_knowledge`. Their names are
+deliberately NOT repeated here — a served skill that spells a retired tool name
+hands an agent an instruction its granted tool list cannot execute.
 
 ## The Bundle Shape
 
