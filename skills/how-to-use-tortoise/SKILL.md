@@ -37,7 +37,7 @@ The write operations appear once in this skill (by operation name). Invoke them 
 |---|---|---|
 | Create entity / point | `tortoise_create_entity(type="point"\|"object"\|"subject"\|"event"\|"document"\|"diary", name=..., props={...})` (`document` creates a `:Source` with `sourceKind="document"`) | `sdk.create_entity(type, name, **props)` |
 | Ingest a DOCUMENT or note (extract → Points) | `tortoise_ingest_knowledge(text=..., title=..., source_url=..., source_kind=..., date=..., domain=...)` | `sdk.ingest_knowledge(text=..., title=..., source_url=..., source_kind=..., date=..., domain=...)` |
-| Create operator (IMPL / NAND / coherence edge) | `tortoise_link_entities(relation="IMPL"\|"NAND"\|"coherence", from_id=..., target_ids=[...], operator=True, semantics=...)` | `sdk.link_entities("IMPL"\|"NAND"\|"coherence", from_id, to_id, operator=True)` — ONE target per call (`to_id` is a single id; there is no `target_ids` on the SDK) and no `semantics` parameter: name `"supports"`/`"refutes"` as the relation and the meaning sets the storage |
+| Create operator (IMPL / NAND / coherence edge) | `tortoise_link_entities(relation="IMPL"\|"NAND"\|"coherence", from_id=..., target_ids=[...], operator=True, semantics=...)` | `sdk.link_entities("IMPL"\|"NAND", from_id, to_id, operator=True)` — ONE target per call (`to_id` is a single id; there is no `target_ids` on the SDK) and no `semantics` parameter: name `"supports"`/`"refutes"` as the relation and the meaning sets the storage (`"coherence"` operators are MCP-only today) |
 | Add relevance modifier on operator | `tortoise_adjust_relationship(id=..., reason=..., magnitude=..., charge="decrease"\|"increase", credibility=...)` | NOT exposed on the SDK — `sdk.adjust_relationship(operator_id, bias=, precision=, consistency=, directness=)` moves the four graded dimensions, which is the **Rate** row below, not a relevance modifier |
 | Rate / annotate operator (SUPPORT) | `tortoise_adjust_relationship(id=..., bias=..., precision=..., consistency=..., directness=...)` | `sdk.adjust_relationship(id, bias=..., precision=..., consistency=..., directness=...)` |
 | Supersede node | `tortoise_supersede_knowledge(old_id=..., new_id=...)` | `sdk.supersede_knowledge(old_id, new_id)` |
@@ -155,7 +155,7 @@ A decision's criteria shouldn't float. They should trace back to who needs them 
 [domain entities from expansion packs] → Criterion (statement Point) → Argument (statement Point) → Option (entity)
 ```
 
-Each link is an IMPL connection. Check the active expansion packs' SKOS domain kinds and topics (`tortoise_graph_overview(section="taxonomy")`), file criteria and findings as `statement` Points, and wire the chain accordingly.
+Each link is an IMPL connection. Check installed pack namespaces (`tortoise_graph_overview(section="namespaces")`) and active topic concepts (`tortoise_graph_overview(section="tags")`), file criteria and findings as `statement` Points, and wire the chain accordingly.
 
 The chain is auditable in both directions:
 
@@ -340,9 +340,9 @@ Domain kinds, document genres, and topic tags live as W3C SKOS `ConceptScheme` a
 - **`broader` / `narrower`:** Narrower concepts registered under a parent concept (e.g., `dev:issue` and `pm:issue` under `WorkItem`)
 - **`exactMatch`:** Bidirectional cross-pack equivalences (e.g., `dev:issue` ↔ `pm:issue`)
 
-This means `tortoise_search_knowledge(query="auth bug", kind="WorkItem")` matches both dev and PM work items automatically. Likewise, `tortoise_search_knowledge(mode="tag", tag="<topic>")` expands narrower topics under the same SKOS hierarchy, and `tortoise_list_knowledge(kind="topic")` lists active topic concepts in the graph.
+This means `tortoise_search_knowledge(query="auth bug", kind="WorkItem")` matches both dev and PM work items automatically. Likewise, `tortoise_search_knowledge(mode="tag", tag="<topic>")` expands narrower topics under the same SKOS hierarchy, and `tortoise_graph_overview(section="tags")` lists all active SKOS Topic Concepts in the graph.
 
-Inspect active kinds and taxonomy counts with `tortoise_graph_overview(section="taxonomy")` (self-hosted SDK: `sdk.graph_overview(section="taxonomy")`) or list installed packs via `GET /v1/packs`.
+Inspect installed pack namespaces and kind counts with `tortoise_graph_overview(section="namespaces")` (self-hosted SDK: `sdk.graph_overview(section="namespaces")`), active node-label totals with `tortoise_graph_overview(section="taxonomy")`, or installed packs via `GET /v1/packs`.
 
 ## Degradation Behavior
 
@@ -369,7 +369,7 @@ direction automatically:**
 | **addresses** | IMPL | `->` (A→B) | "Feature addresses Need", "Task implements Feature" |
 | **supports** | IMPL | `->` (A→B) | Evidence bears on a claim |
 | **refutes** | NAND | `->` (A→B) | The directed attack — attacker's truth penalizes the target, no back-pressure |
-| **produces** | IMPL | `<-` (B→A) | Production runs producer → product (`asset → program`) |
+| **produces** | IMPL | `<-` (B→A) | Declared edge product → producer (`asset → program`); confidence flows producer → product (`program → asset`) |
 | **mutuallySupportive** | IMPL | `<->` (A↔B) | Each reinforces the other |
 | **mutuallyExclusive** | NAND | `<->` (A↔B) | "A and B can't both be true" — "Feature competesWith Competitor" |
 | **hasPart** / **dependsOn** | IMPL (or `coherence` operator) | `<-` (B→A) | Composition or prerequisite — "Epic hasPart Issue", "Service dependsOn DB" |
@@ -417,25 +417,29 @@ sdk.graph_overview(section="sources")
 
 Returns ONE ROW PER SOURCE — `[{"url", "sourceKind", "points"}]`, ordered by `points` DESC (NOT grouped by `sourceKind`) — where data came FROM.
 
-## Taxonomy & Topics
+## Namespaces, Labels & Topics
 
-Inspect active domain kinds, entity counts, and topic concepts across installed packs:
+Inspect installed pack namespaces, node-label totals, and active SKOS Topic Concepts:
 
 ```python
-# Active entity types and SKOS taxonomy overview
+# Installed pack namespaces and kind counts
+sdk.graph_overview(section="namespaces")
+# or via MCP: tortoise_graph_overview(section="namespaces")
+
+# Node-label totals ({Point, Event, Subject, Object, Source})
 sdk.graph_overview(section="taxonomy")
 # or via MCP: tortoise_graph_overview(section="taxonomy")
 
-# Active topic concepts in the graph
-sdk.list_knowledge(kind="topic")
-# or via MCP: tortoise_list_knowledge(kind="topic")
+# Active SKOS Topic Concepts in the graph
+sdk.graph_overview(section="tags")
+# or via MCP: tortoise_graph_overview(section="tags")
 ```
 
 ## Discovery Checklist
 
-- [ ] Ran `tortoise_graph_overview(section="pointkinds")` / `section="taxonomy"` before creating new entities — know what kinds exist
+- [ ] Ran `tortoise_graph_overview(section="pointkinds")` / `section="namespaces"` before creating new entities — know what kinds and packs exist
 - [ ] Ran `tortoise_graph_overview(section="sources")` if the data has provenance — know where existing data came from
-- [ ] Ran `tortoise_list_knowledge(kind="topic")` before tagging claims with new topics
+- [ ] Ran `tortoise_graph_overview(section="tags")` before tagging claims with new topics
 - [ ] For decision comparisons: ranked candidates read-only via `tortoise_rank_options(decision=<decision_id>)`
 
 ---
@@ -617,7 +621,7 @@ and terminal statuses too). The sanctioned promotion routes:
   `tortoise_update_knowledge` there.
 - `promotion_policy="auto"` promotes ingested points immediately instead of keeping them as `draft`.
 
-The response carries `warnings` (never fatal) — see the thirteen-key table below.
+The response carries `warnings` (never fatal) — see the THIRTEEN-key table below.
 
 ## Idempotent resubmission
 
@@ -648,7 +652,7 @@ by the retry (content+kind fallback scan), never duplicated.
 
 ⛔ **Point↔Point relations are operator-mediated** — an operator-less edge carries no operator node, so it can be neither modulated nor annotated, and it cannot carry the epistemic weighting a Point's relations claim. The direct shape is reserved for `Object↔Object`, where no epistemic weighting is claimed. Write `reify: true` to state the operator route explicitly; a plain spelling that gets re-routed is reported as the `point_mediated_route` warning. Multi-item `to` on a plain `IMPL`/`NAND` connection requires `reify: true` (or a relevance modifier), or splitting into singular connections; same-pair plain connections differing only in `label` likewise require `reify: true` so both labels are preserved.
 
-## Warnings — the thirteen keys (closed set)
+## Warnings — the THIRTEEN keys (closed set)
 
 `warnings` entries are key-prefixed strings. A key outside this table is a
 divergence — report it:
