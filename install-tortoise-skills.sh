@@ -19,7 +19,7 @@ set -euo pipefail
 
 SKILLS_VERSION="v1"   # bump when the skill set changes
 SKILLS_BASE="https://app.premiselabs.co/skills"
-SKILLS=(how-to-use-tortoise tortoise-decide tortoise-file-finding)
+SKILLS=(how-to-use-tortoise tortoise-decide)
 
 HARNESS=""
 while [ $# -gt 0 ]; do
