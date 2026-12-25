@@ -8,7 +8,6 @@ The official agent skills for working with [Tortoise](https://github.com/daniel-
 |---|---|---|
 | `how-to-use-tortoise` | passive | Read and write the graph — points, operators, relevance modifiers, NANDs, supersede, delete, annotate. Your agent loads it automatically when installed. |
 | `tortoise-decide` | invoke | Make a decision with the graph — refine the decision, research options/criteria/findings, wire IMPL/NAND/relevance-modifier edges, rank options by EP confidence. |
-| `tortoise-file-finding` | invoke | Ingest a research finding — creates a Point, checks for existing related claims, surfaces connections. |
 
 ## Install
 
@@ -32,7 +31,6 @@ Clone this repo (or download the folders) and copy each skill into your agent's 
 ```bash
 cp -r skills/how-to-use-tortoise ~/.claude/skills/
 cp -r skills/tortoise-decide ~/.claude/skills/
-cp -r skills/tortoise-file-finding ~/.claude/skills/
 ```
 
 ## Requirements
@@ -48,7 +46,7 @@ and a fail-closed parity gate in the Tortoise repo keeps the two byte-identical.
 
 | Artifact | Authored in | How it reaches a customer |
 |---|---|---|
-| the three skills under `skills/` | **this repo** | mirrored byte-for-byte into [`daniel-ospina/tortoise`](https://github.com/daniel-ospina/tortoise) at `website/apps/dashboard/public/skills/` and served at `app.premiselabs.co/skills/<name>/SKILL.md`. The pin is `config/served-skills-upstream.yml` in that repo; `tools/served_skills_parity.py --sync` re-derives the mirror |
+| the two skills under `skills/` | **this repo** | mirrored byte-for-byte into [`daniel-ospina/tortoise`](https://github.com/daniel-ospina/tortoise) at `website/apps/dashboard/public/skills/` and served at `app.premiselabs.co/skills/<name>/SKILL.md`. The pin is `config/served-skills-upstream.yml` in that repo; `tools/served_skills_parity.py --sync` re-derives the mirror |
 | `install-tortoise-skills.sh` | [`daniel-ospina/tortoise`](https://github.com/daniel-ospina/tortoise) → `website/apps/dashboard/public/install-tortoise-skills.sh` | install with the curl one-liner above |
 | `tortoise-onboarding` | `daniel-ospina/tortoise` → `tortoise/onboarding/SKILL.md` | served at `app.premiselabs.co/skills/tortoise-onboarding/SKILL.md` as a one-time setup flow |
 
@@ -59,4 +57,4 @@ rather than serving the stale copy.
 
 ## License
 
-[MIT](LICENSE) — free to use, modify, and redistribute. The skills are distributed from the Tortoise product site (`app.premiselabs.co`); this repo is the public source of truth for the three skills under `skills/`.
+[MIT](LICENSE) — free to use, modify, and redistribute. The skills are distributed from the Tortoise product site (`app.premiselabs.co`); this repo is the public source of truth for the two skills under `skills/`.
