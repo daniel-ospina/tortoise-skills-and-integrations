@@ -5,7 +5,7 @@ domain: capability
 type: Workflow
 status: live
 tags: [tortoise, graph, decision, epistemology, ep-confidence]
-summary: "The decision workflow on the Tortoise graph — decision event, options as entities, criteria/findings as claims wired to the options → read-only EP scenario ranking via tortoise_read_tool(name="rank_options"). Tool-based (MCP) so it runs against hosted tenants; graph-scripts/decide.py is the self-host variant."
+summary: "The decision workflow on the Tortoise graph — decision event, options as entities, criteria/findings as claims wired to the options → read-only EP scenario ranking via tortoise_read_tool(name='rank_options'). Tool-based (MCP) so it runs against hosted tenants; graph-scripts/decide.py is the self-host variant."
 created: 2026-08-23
 updated: 2026-12-22
 allowed-tools: read write bash grep
